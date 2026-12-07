@@ -1,0 +1,207 @@
+{
+  "schema": 1,
+  "id": "c5ebb49031424f68885b919fcf590cc9",
+  "backend": "MPC_XL_CV1",
+  "name": "Example synth",
+  "instrument": "Monophonic analog synth",
+  "cv_output": "CV 1",
+  "gate": "CV 2",
+  "audio_input": "Detected channel 1",
+  "created": "2026-12-02T16:48:06.580903+00:00",
+  "settings": {
+    "tolerance": 5,
+    "stability": 3,
+    "confidence": 0.9,
+    "duration": 0.22,
+    "settle": 0.02
+  },
+  "reference": {
+    "hz": 130.81806384,
+    "target_hz": 130.8127826502993,
+    "error_cents": 0.0698921824650031,
+    "confidence": 0.99965253,
+    "rms": 0.01069403,
+    "spread_cents": 0.061710521452966974
+  },
+  "model": {
+    "anchors": [
+      {
+        "measured_note": 31.990780699081025,
+        "command": 30.0
+      },
+      {
+        "measured_note": 37.31899011396983,
+        "command": 36.0
+      },
+      {
+        "measured_note": 42.66452239299724,
+        "command": 42.0
+      },
+      {
+        "measured_note": 48.00041692482745,
+        "command": 48.0
+      },
+      {
+        "measured_note": 53.3434032954061,
+        "command": 54.0
+      },
+      {
+        "measured_note": 58.677241631899534,
+        "command": 60.0
+      },
+      {
+        "measured_note": 64.02229274496844,
+        "command": 66.0
+      },
+      {
+        "measured_note": 69.37103020482883,
+        "command": 72.0
+      },
+      {
+        "measured_note": 74.72167609401065,
+        "command": 78.0
+      },
+      {
+        "measured_note": 78.2728531699105,
+        "command": 82.0
+      }
+    ],
+    "command_min": 30,
+    "command_max": 82,
+    "quantum": 0.003663003663003663,
+    "reference_note": 48,
+    "reference_hz": 130.8127826502993,
+    "reference_code": 7078,
+    "codes_per_semitone": 273
+  },
+  "points": [
+    {
+      "hz": 51.8854494,
+      "target_hz": 46.2493028389543,
+      "error_cents": 199.07806990810232,
+      "spread_cents": 0.24944538260725288,
+      "confidence": 0.99981158,
+      "rms": 0.01039457,
+      "command": 30.0
+    },
+    {
+      "hz": 70.58430683,
+      "target_hz": 65.40639132514966,
+      "error_cents": 131.89901139698333,
+      "spread_cents": 0.020390976999773918,
+      "confidence": 0.99935711,
+      "rms": 0.01076394,
+      "command": 36.0
+    },
+    {
+      "hz": 96.1181236,
+      "target_hz": 92.4986056779086,
+      "error_cents": 66.45223929972407,
+      "spread_cents": 0.09919813722821452,
+      "confidence": 0.99924242,
+      "rms": 0.01071625,
+      "command": 42.0
+    },
+    {
+      "hz": 130.81593299,
+      "target_hz": 130.8127826502993,
+      "error_cents": 0.041692482744827425,
+      "spread_cents": 0.037824122025075256,
+      "confidence": 0.99959699,
+      "rms": 0.01077955,
+      "command": 48.0
+    },
+    {
+      "hz": 178.11229788,
+      "target_hz": 184.9972113558172,
+      "error_cents": -65.65967045939061,
+      "spread_cents": 0.08835491863456925,
+      "confidence": 0.9958315,
+      "rms": 0.01074689,
+      "command": 54.0
+    },
+    {
+      "hz": 242.38050403,
+      "target_hz": 261.6255653005986,
+      "error_cents": -132.27583681004646,
+      "spread_cents": 0.05686243216134287,
+      "confidence": 0.99983005,
+      "rms": 0.01078034,
+      "command": 60.0
+    },
+    {
+      "hz": 330.05228494,
+      "target_hz": 369.9944227116344,
+      "error_cents": -197.77072550315648,
+      "spread_cents": 0.15499906463590635,
+      "confidence": 0.99289902,
+      "rms": 0.01077821,
+      "command": 66.0
+    },
+    {
+      "hz": 449.53165402,
+      "target_hz": 523.2511306011972,
+      "error_cents": -262.89697951711736,
+      "spread_cents": 0.05091825560003636,
+      "confidence": 0.99890591,
+      "rms": 0.01075604,
+      "command": 72.0
+    },
+    {
+      "hz": 612.33021131,
+      "target_hz": 739.9888454232688,
+      "error_cents": -327.8323905989352,
+      "spread_cents": 0.09052637491677067,
+      "confidence": 0.99987955,
+      "rms": 0.01072748,
+      "command": 78.0
+    },
+    {
+      "hz": 751.74391655,
+      "target_hz": 932.3275230361799,
+      "error_cents": -372.714683008949,
+      "spread_cents": 0.09643408213230042,
+      "confidence": 0.98698383,
+      "rms": 0.01070825,
+      "command": 82.0
+    }
+  ],
+  "verification": [
+    {
+      "hz": 60.49792073,
+      "target_hz": 60.516927222571695,
+      "error_cents": -0.5438123985729585,
+      "spread_cents": 0.14754999752045048,
+      "confidence": 0.99990398,
+      "rms": 0.01076432,
+      "command": 33.0,
+      "requested_note": 34.65488540652543,
+      "before_error_cents": 146.82111878026856,
+      "before_hz": 65.87311018
+    },
+    {
+      "hz": 207.76288008,
+      "target_hz": 207.77619818953252,
+      "error_cents": -0.11097278646244907,
+      "spread_cents": 0.06263510618085306,
+      "confidence": 0.99744131,
+      "rms": 0.0107924,
+      "command": 57.0,
+      "requested_note": 56.01032246365281,
+      "before_error_cents": -87.56011272587465,
+      "before_hz": 197.5288848
+    },
+    {
+      "hz": 678.42644644,
+      "target_hz": 678.465556437516,
+      "error_cents": -0.09979948180683386,
+      "spread_cents": 0.028024750129220944,
+      "confidence": 0.99996966,
+      "rms": 0.01070719,
+      "command": 80.0,
+      "requested_note": 76.49726463196058,
+      "before_error_cents": -312.99746902285506,
+      "before_hz": 566.25204375
+    }
+  ]
+}

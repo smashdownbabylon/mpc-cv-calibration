@@ -1,0 +1,17 @@
+# Binaries and packages are built (tools/build.sh), never stored in git
+*.so
+*.tar
+*.tar.gz
+*.zip
+*.o
+*.a
+__pycache__/
+*.py[cod]
+.DS_Store
+._*
+# local build output
+build/
+zig-cache/
+zig-out/
+.venv/
+build/
