@@ -46,8 +46,9 @@ hardware through small helper programs:
 
 ## Calibration
 
-1. The MPC holds the **middle note** (default A4) at the centre of its CV range (2.5 V). You tune the synth
-   to it by hand.
+1. The MPC holds a reference CV and measures the synth's pitch. The synth's own tuning is left alone: the
+   reference CV is moved instead, with the data wheel or by **Auto find**, until the synth plays the
+   **middle note** (default A4, any octave) within tolerance and holds it steadily.
 2. The app steps through the notes up to two octaves either side, measures the pitch the synth plays at each
    one, and fits the synth's tracking curve. A few notes are then checked again.
 3. The profile stores the measured points and the fit (`app/real_profiles.py`, `backend/cv_playback_map.py`).

@@ -47,7 +47,7 @@ See the [install guide](docs/INSTALL.md). It also covers removing everything aga
 Open **Menu → CV Calibration**, then follow the screens:
 
 1. **Setup:** name the synth and choose the **middle note**. The default is A4 (440 Hz).
-2. **Reference tuning:** the MPC holds the middle note. Tune the synth by hand until the on-screen tuner shows it in tune.
+2. **Reference tuning:** the MPC holds a reference voltage and measures what the synth plays. Leave the synth's own tuning alone: instead, tap **Reference CV** and turn the data wheel (**Fine** or **Coarse** steps), or tap **Auto find**, until the meter shows the middle note within ±5 cents. Any octave counts. Then tap **Calibrate**.
 3. **Auto sweep:** the app plays notes up to two octaves either side of the middle note and measures each one.
 4. **Results:** check the measured tracking and the verification notes, then save the profile.
 5. **Profiles:** choose a profile and turn correction **on** (Enable) or **off** (Bypass).
