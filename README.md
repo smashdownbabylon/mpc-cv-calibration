@@ -52,6 +52,16 @@ Open **Menu → CV Calibration**, then follow the screens:
 4. **Results:** check the measured tracking and the verification notes, then save the profile.
 5. **Profiles:** choose a profile and turn correction **on** (Enable) or **off** (Bypass).
 
+### Screenshots
+
+| | |
+|---|---|
+| ![Setup screen](docs/images/01-setup.png) **1. Setup** | ![Reference screen](docs/images/02-reference.png) **2. Reference** |
+| ![Calibration in progress](docs/images/03-calibrate.png) **3. Calibrate** | ![Results screen](docs/images/04-results.png) **4. Results** |
+| ![Profiles screen](docs/images/05-profiles.png) **5. Profiles** | ![Tuner screen](docs/images/06-tuner.png) **6. Tuner** |
+
+These were drawn by the app's own rendering code on a computer, with example data, using [`tools/render_screenshots.py`](tools/render_screenshots.py). On the MPC the font is Liberation Sans, so text looks slightly different.
+
 Leave the synth's tuning controls where they were during calibration. If you move them, redo the reference tuning.
 
 The playback range is MIDI notes 25–78. Above note 78, the corrected voltage would need to go higher than the MPC's output can reach.
