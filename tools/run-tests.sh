@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run the host test suites. Python needs Pillow (see requirements-dev.txt).
 # Usage: tools/run-tests.sh [python]      e.g. tools/run-tests.sh .venv/bin/python
-# Native tests run in Docker on macOS (tools/Dockerfile.build); the playback service tests need
+# Native tests run in Docker on macOS (tools/Dockerfile.build); the correction table tests need
 # `tools/build.sh host` first.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -13,7 +13,5 @@ echo "== Python tests (app, engine, backend)"
 if [ "${SKIP_NATIVE:-0}" != 1 ] && [ -x "$ROOT/tests/native/run.sh" ]; then   # SKIP_NATIVE=1: CI runs them separately
   echo "== Native tests"; "$ROOT/tests/native/run.sh" || status=1
 fi
-if [ -x "$ROOT/loader/tests/run-all.sh" ]; then
-  echo "== Loader tests"; sh "$ROOT/loader/tests/run-all.sh" || status=1
-fi
+echo "== Setup for Hooky"; sh "$ROOT/tests/hooks/run.sh" || status=1
 exit $status

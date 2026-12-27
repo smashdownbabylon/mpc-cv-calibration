@@ -36,5 +36,5 @@ jobs:
       - run: >-
           gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME"
           --notes "Release package built by CI from $GITHUB_SHA. Install guide in docs/INSTALL.md.
-          Works only on the MPC XL with firmware 3.10.1.12."
+          Made for the MPC XL with MPC 3.11.0.12. Needs Hooky: github.com/smashdownbabylon/hooky."
         env: { GH_TOKEN: '${{ github.token }}' }

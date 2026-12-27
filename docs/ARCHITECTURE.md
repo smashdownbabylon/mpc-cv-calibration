@@ -1,48 +1,31 @@
 # How it works
 
-## Loading
+## Two halves
 
-```
-power on ──> stock MPC
-trigger stick: autorun.sh ──> loader: mpc-custom-load.sh apply --yes
-   1. finds the drive with MPC-Apps/customizations
-   2. checks the MPC program's SHA-256, and every file against its pinned SHA-256
-   3. copies everything into memory (/run/mpc-custom/)
-   4. runs the "prepare" step (unpacks the app, creates shared memory areas)
-   5. adds a temporary systemd drop-in to the MPC service (acvs) that preloads the hooks
-   6. restarts the MPC software once
-```
+**The app** lives in a tile folder, `Launchers/cv-calibration`. Tapping the tile runs `start.sh`, which:
 
-Every part is a folder under `loader/custom.d/` with a `meta.env` describing it. `loader/manifest.env` lists
-the enabled parts in load order. See [`loader/README.md`](../loader/README.md).
+1. checks `payload.tar.gz` against its SHA-256 and unpacks it into memory (`/run/cvcal`), once per power-on;
+2. writes the correction table from your saved profiles;
+3. starts the app as its own service (`cvcal-ui`). It then stays in memory, so later taps only show it.
 
-## Parts
+**The hooks** are three folders in `MPC-Apps/hooks`, loaded by [Hooky](https://github.com/smashdownbabylon/hooky) with one restart of the MPC software:
 
-**Inside the MPC process** (preloaded libraries, in load order):
-
-| Part | Source | What it does |
+| Folder | Source | What it does |
 |---|---|---|
-| `10-cv-tile` | `native/tile/` | Adds the **CV Calibration** tile to the Menu, and reports when the app is entered and left |
-| `15-cv-shadow-bridge` | `native/display/shadow_bridge.c` | While the app is shown, puts the app's picture on the screen in place of MPC's (interposes `drmIoctl`) |
-| `16-cv-audio-tap` | `native/hardware/audio_tap.c` | While the app is measuring, copies the MPC's own audio input into a shared buffer. It never changes the audio. |
-| `17-cv-wheel-hook` | `native/hardware/wheel_hook.c` | While the app is shown, passes the data wheel to the app |
-| `18-cv-correct-hook` | `native/correct/cv_correct_hook.c` | Rewrites the MPC's CV 1 pitch messages through the correction table, when correction is on |
+| `05-cv-prepare` | `hooks/cv-prepare.sh` | Before the restart: finds the tile on any drive and runs `start.sh prepare`, which makes the correction table and the shared audio and wheel buffers |
+| `10-cv-correct` | `native/correct/cv_correct_hook2.c` | Rewrites the MPC's CV pitch messages through the correction table, when correction is on |
+| `11-cv-audio-tap` | `native/hardware/audio_tap.c` | While the app is measuring, copies the MPC's audio input into a shared buffer. It never changes the audio |
 
-**Next to the MPC process:**
+The data wheel comes from Hooky's own `00-input` hook: while the app is shown, its turns go to the app's buffer instead of the MPC.
 
-| Part | Source | What it does |
-|---|---|---|
-| `25-cv-prepare` | `loader/prepare/` | Before the restart: unpacks the app into `/run/cv-shadow-c2.boot`, and creates the audio and wheel buffers, the correction table and the display state |
-| `30-cv-app` | `loader/controller/` | Starts the app hidden, shows it when the tile is tapped, hides it when you leave |
-| `20-cv-backend` | `backend/` | Builds the correction table from the selected profile and loads it. Pauses correction while a measurement runs. |
+## The app
 
-**The app** (`app/`) is Python with Pillow. It draws its own screens into a frame buffer (`frame_ipc`,
-`framebuffer`), reads touch through `touch_helper` and the wheel through the wheel buffer, and talks to the
-hardware through small helper programs:
+`app/` is Python with Pillow. It draws its own screens and uses small helper programs:
 
+- `overlay_owner` shows the picture on a spare display layer above the MPC's own. The MPC's layer is never touched. If the app crashes, the layer is switched off;
+- `touch_helper` takes the touchscreen while the app is shown;
 - `cv1_write` and `cv_notes` send the measurement notes (pitch on CV 1, gate on CV 2);
-- `audio_control` arms and reads the audio buffer;
-- `pitch_native` measures pitch.
+- `audio_control` arms and reads the audio buffer, and `pitch_native` measures pitch.
 
 ## Calibration
 
@@ -51,20 +34,10 @@ hardware through small helper programs:
    **middle note** (default A4, any octave) within tolerance and holds it steadily.
 2. The app steps through the notes up to two octaves either side, measures the pitch the synth plays at each
    one, and fits the synth's tracking curve. A few notes are then checked again.
-3. The profile stores the measured points and the fit (`app/real_profiles.py`, `backend/cv_playback_map.py`).
+3. The profile stores the measured points and the fit (`app/real_profiles.py`).
 
 ## Playback correction
 
-The correction table holds one output code for each of the MPC's 16,384 possible CV codes. For each code, it
-stores the code that makes the synth sound the note the MPC intended. The table is built by
-`backend/cv_playback_map.py` (the inverse of the measured tracking curve), and loaded by `cv_correct_ctl`.
+The correction table has a section for each CV output: its message format, an on/off switch, and one output code for each of the 16,384 possible CV codes. For each code, it holds the code that makes the synth sound the note the MPC intended. `backend/cv_playback_map.py` builds it (the inverse of the measured tracking curve), and `cv_correct_ctl2` loads it.
 
-The hook in the MPC process looks each pitch message up in the table. It changes nothing when correction is
-off, while the table is being replaced, or if the table is not valid. The message format is described in
-[CV message format](CV-FORMAT.md).
-
-## Safety design
-
-- Each preload's start is allowed once (`ARM_BUDGET=1`): a crash brings the MPC back stock.
-- The tile checks the MPC build ID and a SHA-256 of each hook site, and installs nothing on any mismatch.
-- The hooks only act while the app arms them (audio, wheel) or while correction is on (CV 1).
+The hook looks each pitch message up in the table. It changes nothing when correction is off, while the table is being replaced, or if the table isn't valid. Measurement notes don't go through it. The message format is described in [CV message format](CV-FORMAT.md). Only CV 1's format is confirmed, so only CV 1 can be corrected.

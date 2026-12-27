@@ -38,11 +38,13 @@ static int resync_touch(int fd,time_t end_time){
  return -1;
 }
 static int open_touch(void){
+ /* Default: the XL's panel (ILI210x on I2C). CV_TOUCH_NAME names another device (any bus), e.g. an emulator's. */
+ const char *want=getenv("CV_TOUCH_NAME");int any_bus=want&&*want;if(!any_bus)want="ILI210x Touchscreen";
  glob_t g={0};int chosen=-1,count=0;if(glob("/dev/input/event*",0,NULL,&g))return -1;
  for(size_t i=0;i<g.gl_pathc;i++){
   int f=open(g.gl_pathv[i],O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_NOFOLLOW);if(f<0)continue;
   char name[128]={0};struct input_id id={0};
-  if(ioctl(f,EVIOCGNAME(sizeof(name)),name)>=0&&!strcmp(name,"ILI210x Touchscreen")&&ioctl(f,EVIOCGID,&id)>=0&&id.bustype==0x18){count++;if(chosen<0)chosen=f;else close(f);}else close(f);
+  if(ioctl(f,EVIOCGNAME(sizeof(name)),name)>=0&&!strcmp(name,want)&&ioctl(f,EVIOCGID,&id)>=0&&(any_bus||id.bustype==0x18)){count++;if(chosen<0)chosen=f;else close(f);}else close(f);
  }
  globfree(&g);if(count!=1){if(chosen>=0)close(chosen);errno=ENODEV;return -1;}return chosen;
 }

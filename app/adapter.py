@@ -1,4 +1,4 @@
-"""Calibration-to-Shadow adapter for offline testing only.
+"""Calibration-to-screen adapter for offline testing only.
 
 Consumes synthetic touch events and emits owned XRGB8888 frames; does not open
 DRM, evdev, audio, MIDI or connect to the MPC. It uses the existing simulator's

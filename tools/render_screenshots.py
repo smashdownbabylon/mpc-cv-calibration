@@ -1,14 +1,14 @@
 """Render the app's screens offline into PNGs (docs/images). No device I/O.
 
 Uses the app's own drawing code in hardware mode, with example data from
-tests/fixtures. Needs Pillow.
+tests/fixtures. Needs Pillow and `tools/build.sh host`.
 
     python3 tools/render_screenshots.py . docs/images
 """
 import json,os,shutil,sys,tempfile,copy
 from pathlib import Path
 REPO=Path(sys.argv[1]);OUT=Path(sys.argv[2]);OUT.mkdir(exist_ok=True)
-sys.path.insert(0,str(REPO/'app'))
+sys.path[:0]=[str(REPO/'app'),str(REPO/'backend')]
 from native_app import NativeApp
 from real_profiles import RealStore
 t=Path(tempfile.mkdtemp());root=t/'cv'/'profiles';root.mkdir(parents=True);sess=t/'sess';sess.mkdir()
@@ -24,7 +24,9 @@ class FakeTuner:
     def set_channel(s,c):pass
     def snapshot(s):return dict(s.r),''
 def app():
-    a=NativeApp(t/'sim');a.enable_hardware_option(lambda c:None,RealStore(root));return a
+    a=NativeApp(t/'sim');a.exit_enabled=True;a.exit_label='Exit to MPC'
+    (t/'cv'/'active.json').unlink(missing_ok=True);a.enable_outputs(REPO/'tile'/'outputs.conf',t/'table2',REPO/'build'/'host'/'cv_correct_ctl2',t/'cv')
+    a.enable_hardware_option(lambda c:None,RealStore(root));return a
 def shot(a,name,snap=None):
     if snap is not None:
         base=a.controller.snapshot();base.update(snap);a.controller.snapshot=lambda b=base:copy.deepcopy(b)
@@ -44,4 +46,6 @@ shot(a,'04-results.png',dict(state='RESULTS_REVIEW',config=cfg,points=prof['poin
 a=app();a.page='profiles';a.controller.load(prof['id']);a.dispatch('enable');a.expanded=True;shot(a,'05-profiles.png')
 # 6 tuner
 a=app();a.tuner=FakeTuner(dict(state='pitch',name='A3',hz=220.31,midi=57,cents=2.4,rms=.03));a.view='tuner';shot(a,'06-tuner.png')
+# 7 outputs: CV 1 corrected with a profile
+a=app();a.controller.load(prof['id']);a.dispatch('enable');a.view='outputs';shot(a,'07-outputs.png')
 shutil.rmtree(t)

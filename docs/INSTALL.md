@@ -1,53 +1,41 @@
 # Install and remove
 
-> Before you start, read [Safety and limits](SAFETY.md). This works only on an **MPC XL with firmware 3.10.1.12**.
+> Before you start, read [Safety and limits](SAFETY.md). This is made for an **MPC XL with MPC 3.11.0.12**.
 
-## 1. Turn on Developer Mode
+## 1. Install Hooky
 
-Turn on the MPC's own **Developer Mode** (and, if you want to run the loader from a computer, **SSH**). With
-Developer Mode on, the MPC offers to run a script named `autorun.sh` when you connect a drive that has one.
-You can switch it off again at any time.
+Follow [Hooky's install steps](https://github.com/smashdownbabylon/hooky#install). They include switching on **Enable Enhancements**, which shows tiles in the MPC's menu.
 
-## 2. Copy the files to a drive
+## 2. Copy the files
 
-1. Download `mpc-cv-calibration-<version>.zip` from the project's GitHub Releases page, and unzip it. You
-   can check the download against the `.sha256` file next to it.
-2. Copy the `MPC-Apps` folder from inside it to the **top level** of a drive the MPC can see: for example an SSD in the
-   drive bay, or a USB drive. You should end up with `MPC-Apps/customizations/` on that drive.
-3. Copy `usb-trigger/autorun.sh` to the **top level** of a separate small USB stick. This is the **trigger
-   stick**.
+1. Download `mpc-cv-calibration-<version>.zip` from the Releases page and unzip it.
+2. Copy `Launchers` and `MPC-Apps` to the **top level** of the drive that has Hooky. Those folders are already there: **add to them, don't replace them**. (On a Mac, copy the folders *inside* them: `cv-calibration` into `Launchers`, and the three `..-cv-...` folders into `MPC-Apps/hooks`.)
 
-Only one connected drive may hold `MPC-Apps/customizations`. If you need more than one, open `autorun.sh`
-and set `SSD_UUID=` to the filesystem UUID of the drive to use.
+## 3. Add the hooks to Hooky's list
 
-## 3. Start it
+Open `MPC-Apps/hooks/hooks.env` in a text editor and add the three names, in this order:
 
-Do this after each power-on, whenever you want the app:
+```sh
+ORDER="00-input 05-cv-prepare 10-cv-correct 11-cv-audio-tap"
+```
 
-1. Switch the MPC on and wait for it to start normally.
-2. Insert the trigger stick. The MPC offers to run `autorun.sh`: tap to run it.
-3. The MPC restarts **once**, now with the CV Calibration app.
-4. **Now** load your project. (The restart closes whatever project was open.)
+Keep any other hooks you have in the list. `00-input` comes with Hooky; the app needs it for the data wheel.
 
-The trigger writes what happened to `mpc-custom-result.txt` on the stick. Running it again before the next
-power-off does nothing.
+## 4. Load it
 
-From a computer, with SSH on: `ssh root@<mpc-ip>`, then
-`cd "/media/<drive name>/MPC-Apps/customizations" && sh mpc-custom-load.sh apply --yes`.
+1. Save your project, then tap **Hooky**. The MPC software restarts once.
+2. Load your project.
+3. Open the **CV Calibration** tile. The top right says **Live reference** when everything is loaded.
 
-## 4. Find the app
+Do step 1 once after each power-on. Your profiles and settings are kept.
 
-Open **Menu** and find the **CV Calibration** tile (you can move it like any other tile). Tap it to open the app; press
-**Main** to leave it. Then follow the screens (see the [README](../README.md#using-the-app)).
+The first time, the app takes a few seconds to unpack. If touches land in the wrong place, make an empty file `/data/cv-calibration/touch.recalibrate` over SSH and open the app again: it asks you to touch four targets.
+
+## Coming from v0.1.0
+
+Your profiles are found automatically, and so is the one you had turned on. Delete `MPC-Apps/customizations` from the drive, and stop using the USB trigger stick.
 
 ## Remove
 
-- **For now:** switch the MPC off and on again. It starts stock, and stays stock until you run the trigger.
-- **Undo a load without powering off:** over SSH, run `sh mpc-custom-load.sh revert`, then
-  `systemctl restart acvs` (this restarts the MPC software).
-- **For good:** delete the `MPC-Apps/customizations` folder from the drive, and the `autorun.sh` from the
-  stick. Your calibration profiles are kept in `/data/cv-calibration/` on the MPC. Remove that folder over
-  SSH if you want them gone too.
-
-**After removing,** you may see **Main** in the Menu slot where the CV Calibration tile was. The MPC remembers
-the slot but no longer knows the tile, so it shows Main there. Move or reset that Menu slot if it bothers you.
+- **For now:** switch the MPC off and on again. It's stock until you tap Hooky.
+- **For good:** take the three names out of `hooks.env`, then delete `Launchers/cv-calibration` and the three folders in `MPC-Apps/hooks`. Your profiles stay in `/data/cv-calibration/` on the MPC; delete that folder over SSH if you want them gone too.

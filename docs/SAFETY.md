@@ -4,25 +4,16 @@ Please read this before installing.
 
 ## What it does to your MPC
 
-- **It runs code inside the MPC software.** The Menu tile, display bridge, input hooks and correction hook
-  are loaded into the MPC process (with `LD_PRELOAD`), and they run as root, like the MPC itself.
-- **It never changes the MPC's system.** The system files are read-only, and nothing is written to them. All
-  files are copied into memory (`/run`) at each start. The only things written to the MPC's storage are your
-  calibration profiles and the on/off setting for correction, in `/data/cv-calibration/`.
-- **Switching off always returns to stock.** After power-on, the MPC is stock until you run the trigger.
-- **A crash returns to stock.** Each start is allowed once. If the MPC software crashes and restarts, it
-  comes back without any of this loaded, so a fault cannot cause a crash loop.
-- **The MPC restarts once when you load it.** Save your work first. Load your project after the restart.
+- **It runs code inside the MPC software.** Hooky loads three small libraries into it: one shares the data wheel, one corrects CV 1, and one copies the audio input while you measure. They run as root, like the MPC software itself. The app and its helper programs also run as root, next to it.
+- **It doesn't change the MPC's system.** Everything runs from memory (`/run`). On the MPC's own storage it writes only your profiles and settings, in `/data/cv-calibration/`. The tile keeps a log in its own folder.
+- **Switching off always returns to stock.** After power-on nothing is loaded until you tap Hooky.
+- **After a crash the hooks are off.** Hooky takes them out before the MPC software starts again. See [Hooky's safety page](https://github.com/smashdownbabylon/hooky/blob/main/docs/SAFETY.md).
+- **Tapping Hooky restarts the MPC software.** Save first, and load your project after. The CV Calibration tile itself never restarts it.
 
-## Firmware lock
+## Versions
 
-It works only on the **MPC XL, firmware 3.10.1.12**.
-
-- The loader checks the MPC program's SHA-256 before loading anything, and stops if it differs.
-- The Menu tile also checks the program's build ID and the SHA-256 of each of the 6 places it hooks. If
-  anything differs, it installs nothing.
-- **After a firmware update the app will not load.** Your MPC still works normally. A new version of the
-  tile, built for the new firmware, is needed.
+- It's made for the **MPC XL with MPC 3.11.0.12**. The correction and audio hooks are tied to that exact version: Hooky skips them on any other, so the app opens but can't measure or correct.
+- **After an MPC update** you need a new version of this. The MPC works normally without it.
 
 ## Electrical
 
@@ -34,7 +25,8 @@ It works only on the **MPC XL, firmware 3.10.1.12**.
 
 ## While the app is open
 
-- The MPC is really in **Main** mode behind the app: pads, banks, transport and Q-Links still act on Main.
+- The MPC software keeps running underneath. The touchscreen and the data wheel belong to the app until you close it; pads, buttons, transport and Q-Links still act on the MPC.
+- The app closes itself after 15 minutes without a touch.
 - During a measurement, the app plays notes on CV 1 and CV 2. Disconnect anything else from those outputs.
 - Correction applies to **CV 1 pitch** only, and only while a profile is turned on. With correction off,
   or if anything is wrong with the profile, the MPC's CV passes through unchanged.

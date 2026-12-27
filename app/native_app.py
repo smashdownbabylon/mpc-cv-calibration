@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 for path in (ROOT/'vendor',ROOT/'vendor-host'):  # bundled Pillow (device) or host test copy
  if path.exists():sys.path.insert(0,str(path))
+if (ROOT.parent/'backend').is_dir():sys.path.append(str(ROOT.parent/'backend'))  # source tree: cv_active, cv_playback_map
 from PIL import Image,ImageDraw,ImageFont
 from controller import Controller
 from profiles import Store
@@ -38,6 +39,7 @@ class NativeApp:
   self.profiles_dir=Path(profiles_dir);self.store=Store(profiles_dir);self.controller=Controller(self.store);self.pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='cv-measure');self.hardware_factory=None;self.hardware_mode=False
   self.lock=threading.RLock();self.config=copy.deepcopy(DEFAULT);self.config['try_note']=60;self.page='setup';self.expanded=False;self.settings_page=0;self.profile_page=0;self.delete_pending=None;self.try_result=None;self.keyboard=None;self.keyboard_text='';self.error='';self.busy=False;self.pending_action=None;self.pending_cv_delta=0;self.reference_focused=False;self.cv_step=3;self.queued_tune=None;self.display_offset=None;self.dragging=False;self.last_reference_poll=time.monotonic();self.tuner=None;self.tuner_channel=0;self.test_note=None;self._notes=None;self.notes_factory=None
   self.view=None;self.font_regular=font_regular or self._find_font(False);self.font_bold=font_bold or self._find_font(True);self.fonts={};self.image=None;self.base=None;self.dirty=[];self._last_signature=None;self._tune_signatures={};self._regions={};self.profile_rows=[];self._redraw_all=True
+  self.exit_enabled=False;self.exit_requested=False;self.outputs=None;self.out_rows=[];self.out_status={};self.out_loaded={};self.out_cfg=None
  def _find_font(self,bold):
   candidates=('/usr/share/fonts/ttf/LiberationSans-'+('Bold' if bold else 'Regular')+'.ttf','/System/Library/Fonts/Supplemental/Arial'+(' Bold' if bold else '')+'.ttf','/usr/share/fonts/truetype/liberation/LiberationSans-'+('Bold' if bold else 'Regular')+'.ttf')  # MPC, macOS, Debian/Ubuntu (fonts-liberation)
   return next((x for x in candidates if Path(x).is_file()),None)
@@ -120,7 +122,20 @@ class NativeApp:
    self.tuner_channel=1-self.tuner_channel
    if self.tuner:self.tuner.set_channel(self.tuner_channel)
    self.invalidate();return
-  if action.startswith('nav:') and action[4:] in ('setup','tune','sweep','results','profiles','tuner'):
+  if action=='exit' and self.exit_enabled:self.exit_requested=True;return
+  if action=='go_live' and getattr(self,'go_live_available',False):self.go_live_requested=True;self.exit_requested=True;return   # overlay tile: hide; the user taps Hooky, which restarts MPC once with the hooks
+  if action.startswith('out_') and self.outputs is not None:
+   k=int(action.split(':')[1]);row=self.out_rows[k];fmt=dict(self.outputs).get(row['output'])
+   if action.startswith('out_toggle:'):
+    if fmt is None:self.error=row['output']+': message format not confirmed yet';self.invalidate();return
+    if not row['profile_id']:self.error=row['output']+': choose a profile first';self.invalidate();return
+    row['enabled']=not row['enabled']
+   elif action.startswith('out_profile:'):
+    ids=['']+[p['id'] for p in self._out_profiles()];cur=row['profile_id'] if row['profile_id'] in ids else ''
+    row['profile_id']=ids[(ids.index(cur)+1)%len(ids)]
+    if not row['profile_id']:row['enabled']=False
+   self._apply_outputs();return
+  if action.startswith('nav:') and action[4:] in ('setup','tune','sweep','results','profiles','tuner','outputs'):
    self.view=action[4:];self.expanded=False;self.invalidate();return
   if action=='cancel':
    self.queued_tune=None;self.pending_cv_delta=0;self.pending_action=None;self.reference_focused=False;self.view=None;self.controller.cancel();self.page='setup';self.keyboard=None;self.invalidate();return
@@ -145,7 +160,7 @@ class NativeApp:
   if action=='new':self.view=None;self.controller.cancel();self.page='setup';self.expanded=False;self.invalidate();return
   if action in ('enable','bypass'):
    if self.hardware_mode:
-    p=self.controller.snapshot().get('profile')
+    p=self._shown_profile(self.controller.snapshot())
     if action=='enable' and not p:self.error='Select a profile first';self.invalidate();return
     cur_on,cur_pid=self._playback()
     try:self._save_playback(action=='enable',p['id'] if p else cur_pid);self.error=''
@@ -172,6 +187,22 @@ class NativeApp:
   if action=='key:back':self.keyboard_text=self.keyboard_text[:-1];self.invalidate();return
   if action=='key:cancel':self.keyboard=None;self.invalidate();return
   if action.startswith('key:'):self.keyboard_text=(self.keyboard_text+action[4:])[:120];self.invalidate();return
+ def enable_outputs(self,outputs_conf,table,ctl,data):
+  """Takeover tile: the active list (one row per CV output, each with a profile and an on/off switch)."""
+  import cv_active
+  self.out_cfg=(Path(table),Path(ctl),Path(data));self.outputs=cv_active.read_outputs(outputs_conf);self.out_rows=cv_active.load_active(self.outputs,data);self._apply_outputs(save=False)
+ def _out_profiles(self):
+  from real_profiles import RealStore
+  try:return sorted(RealStore(self.out_cfg[2]/'profiles').list(),key=lambda p:str(p.get('created','')),reverse=True)
+  except Exception:return []
+ def _apply_outputs(self,save=True):
+  import cv_active
+  table,ctl,data=self.out_cfg
+  try:
+   if save:cv_active.save_active(self.out_rows,data)
+   self.out_status={n:(st,dt) for n,st,dt in cv_active.apply(table,ctl,self.outputs,self.out_rows,data,self.out_loaded)};self.error=''
+  except Exception as e:self.error='Correction table not updated: '+str(e)[:80]
+  self.invalidate()
  def shutdown(self):
   self.queued_tune=None
   if self.tuner:self.tuner.stop()
@@ -196,12 +227,15 @@ class NativeApp:
   self._text(d,x+10,y+34,shown,18);self._regions[('cycle:' if cycle else 'edit:')+name]=Rect(x,y+23,w,48)
  def _shell(self,d,screen):
   d.rectangle((0,0,W,H),fill=BG);d.rectangle((0,0,W,77),fill='#252c31');d.rectangle((0,75,W,78),fill=TEAL)
-  self._text(d,28,13,'CV CALIBRATION',23,FG,True);self._text(d,28,45,'Oscillator tracking and correction',15,MUTED);self._rect(d,(998,20,1240,52),GOLD);self._text(d,1008,27,'LIVE REFERENCE' if self.hardware_mode else 'SIMULATION · NO MPC I/O',14,'#171b1c',True)
-  for i,(name,title) in enumerate((('setup','01 SETUP'),('tune','02 REFERENCE'),('sweep','03 CALIBRATE'),('results','04 RESULTS'),('profiles','05 PROFILES'))+((('tuner','06 TUNER'),) if self.hardware_mode else ())):
-   x=28+i*205;d.rectangle((x,91,x+198,129),fill='#307d7a' if name==screen else '#252c31');self._text(d,x+15,102,title,14,FG if name==screen else MUTED,True)
-   self._regions['nav:'+name]=Rect(x,91,198,38)
+  self._text(d,28,13,'CV CALIBRATION',23,FG,True);self._text(d,28,45,'Oscillator tracking and correction',15,MUTED);(self._button(d,'go_live','Go live · tap Hooky',998,14,242,h=44,primary=True) if getattr(self,'go_live_available',False) and not self.hardware_mode else (self._rect(d,(998,20,1240,52),GOLD),self._text(d,1008,27,'LIVE REFERENCE' if self.hardware_mode else 'SIMULATION · NO MPC I/O',14,'#171b1c',True)))
+  tabs=(('setup','01 SETUP'),('tune','02 REFERENCE'),('sweep','03 CALIBRATE'),('results','04 RESULTS'),('profiles','05 PROFILES'))+((('tuner','06 TUNER'),) if self.hardware_mode else ())+((('outputs','%02d OUTPUTS'%(7 if self.hardware_mode else 6)),) if self.outputs is not None else ())
+  step=205 if len(tabs)<=6 else 176
+  for i,(name,title) in enumerate(tabs):
+   x=28+i*step;d.rectangle((x,91,x+step-7,129),fill='#307d7a' if name==screen else '#252c31');self._text(d,x+15,102,title,14,FG if name==screen else MUTED,True)
+   self._regions['nav:'+name]=Rect(x,91,step-7,38)
   d.rectangle((0,730,W,H),fill='#232b2e');self._text(d,28,755,'CV 1 pitch · CV 2 gate · live audio' if self.hardware_mode else 'Simulated CV and audio · no physical outputs controlled',15,MUTED)
-  self._button(d,'profiles','Profiles',908,740,115)   # 'Cancel / Exit' removed: leave via the hardware Main button
+  self._button(d,'profiles','Profiles',908,740,115)
+  if self.exit_enabled:self._button(d,'exit',getattr(self,'exit_label','Exit to MPC'),1035,740,215,primary=True)   # tile: back to MPC
   self._rect(d,(28,148,982,715),PANEL,EDGE)
  def _setup(self,d):
   self._text(d,54,168,'01 / SETUP',16,CYAN,True);self._text(d,54,195,'Set up calibration',29,FG,True)
@@ -280,11 +314,27 @@ class NativeApp:
     for x,y in points:d.ellipse((x-3,y-3,x+3,y+3),fill=color)
  def _playback_path(self):
   return Path(os.environ.get('MPC_CV_PROFILE_ROOT','/data/cv-calibration/profiles')).parent/'playback.json'
+ def _cv1_row(self):return next((r for r in self.out_rows if r['output']=='CV 1'),None) if self.outputs is not None else None
  def _playback(self):
+  row=self._cv1_row()
+  if row is not None:return bool(row['enabled']),str(row['profile_id'] or '')   # active list: this page acts on CV1
   try:
    v=json.loads(self._playback_path().read_text());return bool(v.get('enabled')),str(v.get('profile_id') or '')
   except (OSError,ValueError,AttributeError):return False,''
+ def _shown_profile(self,s):
+  """The profile the Profiles page is about: the one measured or selected in this session, else the one CV 1 uses."""
+  if s.get('profile') or not self.hardware_mode:return s.get('profile')
+  try:return self.controller.store.load(self._playback()[1])
+  except (ValueError,OSError,AttributeError):return None
  def _save_playback(self,on,pid):
+  row=self._cv1_row()
+  if row is not None:
+   row['profile_id']=pid or '';row['enabled']=bool(on and pid);self._apply_outputs()
+   st,dt=self.out_status.get('CV 1',('off',''))
+   if on and st!='on':
+    row['enabled']=False;self._apply_outputs();raise OSError(str(dt) or self.error or st)
+   if self.error:raise OSError(self.error)
+   return
   path=self._playback_path();tmp=path.with_name('.playback.json.tmp')
   tmp.write_text(json.dumps({'enabled':bool(on),'profile_id':pid or ''}));os.chmod(tmp,0o600);os.replace(tmp,path)
  def _playback_service_error(self):
@@ -293,11 +343,11 @@ class NativeApp:
    return st.get('error') or '' if st.get('state')=='error' else ''
   except (OSError,ValueError,AttributeError):return ''
  def _profiles(self,d,s):
-  p=s['profile'];self._text(d,54,168,'05 / PROFILES',16,CYAN,True);self._text(d,54,205,p['name'] if p else 'No profile selected',29,FG,True);self._text(d,54,250,(p['instrument']+('  ·  saved '+saved_label(p.get('created')) if p.get('created') else '')) if p else 'Save or choose a profile to continue.',17,MUTED)
+  p=self._shown_profile(s);self._text(d,54,168,'05 / PROFILES',16,CYAN,True);self._text(d,54,205,p['name'] if p else 'No profile selected',29,FG,True);self._text(d,54,250,(p['instrument']+('  ·  saved '+saved_label(p.get('created')) if p.get('created') else '')) if p else 'Save or choose a profile to continue.',17,MUTED)
   if self.hardware_mode:
    on,pid=self._playback();mine=bool(p) and on and pid==p['id'];err=self._playback_service_error()
    if err and on:status,color=err.upper()[:60],'#e8a65a'
-   elif mine:status,color='CORRECTION ENABLED · PAUSED ONLY WHILE MEASURING',CYAN
+   elif mine:status,color='CORRECTION ENABLED',CYAN
    elif on:status,color='CORRECTION ENABLED WITH ANOTHER PROFILE',CYAN
    else:status,color='CORRECTION BYPASSED',MUTED
    self._text(d,54,290,status,17,color,True)
@@ -330,7 +380,7 @@ class NativeApp:
   if want and not (self.tuner and self.tuner.running()):
    if self.tuner is None:
     from cv_tuner import Tuner
-    self.tuner=Tuner(os.environ.get('TMPDIR','/tmp'),self.tuner_channel)
+    self.tuner=Tuner(os.environ.get('TMPDIR','/tmp'),self.tuner_channel,ring=getattr(self,'audio_ring',None))
    if time.monotonic()-getattr(self,'_tuner_retry',0)>3:
     self._tuner_retry=time.monotonic();self.tuner.start();self.invalidate()
   elif not want and self.tuner and (self.tuner.running() or self.tuner.armed_by_me):self.tuner.stop();self._tuner_retry=0
@@ -362,6 +412,11 @@ class NativeApp:
   if r['state']!='pitch':return (r['state'],min(20,int(r['rms']*1000)),e)
   return ('pitch',r['midi'],round(r['cents']*2)/2,round(r['hz'],1),min(20,int(r['rms']*1000)),e)
  def _playback_state(self):
+  row=self._cv1_row()
+  if row is not None:
+   st=self.out_status.get('CV 1',('off',''))[0]
+   if st=='on' and self._measuring():return 'calibrating',''
+   return ('enabled',next((p['name'] for p in self._out_profiles() if p['id']==row['profile_id']),'')) if st=='on' else (st,'')
   try:st=json.loads((Path(os.environ.get('TMPDIR','/tmp'))/'playback.status').read_text())
   except (OSError,ValueError):return 'unknown',''
   return st.get('state','unknown'),st.get('name','')
@@ -405,6 +460,20 @@ class NativeApp:
   for r,row in enumerate(rows):
    for i,key in enumerate(row):self._button(d,'key:'+key,key if key!=' ' else 'SPACE',54+i*84,300+r*70,77,58)
   self._button(d,'key:back','Backspace',54,610,160);self._button(d,'key:cancel','Cancel',230,610,140);self._button(d,'key:ok','Done',385,610,140,primary=True)
+ def _outputs_page(self,d):
+  self._text(d,54,168,'%02d / OUTPUTS'%(7 if self.hardware_mode else 6),16,CYAN,True);self._text(d,54,195,'Active correction: one profile per CV output, each switched on or off on its own.',17,MUTED)
+  names={p['id']:p['name'] for p in self._out_profiles()};fmts=dict(self.outputs)
+  for k,row in enumerate(self.out_rows):
+   y=230+k*54;name=row['output'];fmt=fmts.get(name);st,dt=self.out_status.get(name,('off',''))
+   self._rect(d,(48,y,962,y+47),'#20272c',EDGE);self._text(d,64,y+13,name,19,FG,True)
+   if fmt is None:
+    self._text(d,170,y+15,'Message format not confirmed yet',16,MUTED);continue
+   pname=names.get(row['profile_id'],'') if row['profile_id'] else ''
+   self._text(d,170,y+15,(pname or ('Missing profile' if row['profile_id'] else 'No profile'))[:34],17,FG if pname else MUTED)
+   self._button(d,'out_profile:'+str(k),'Profile ›',560,y+3,130,h=41)
+   self._button(d,'out_toggle:'+str(k),'On' if row['enabled'] else 'Off',705,y+3,90,h=41,primary=row['enabled'],enabled=bool(row['profile_id']))
+   label={'on':'CORRECTING','off':'OFF','error':'ERROR','unsupported':'—'}.get(st,st.upper());self._text(d,810,y+15,label,15,CYAN if st=='on' else ('#f0746e' if st=='error' else MUTED),True)
+   if st=='error':self.error=name+': '+dt
  def render(self):
   s=self.controller.snapshot();screen=self.screen();progress=math.floor(s['progress']*5) if screen=='sweep' else s['progress'];sig=(screen,s['state'],s['enabled'],progress,self.busy,self.queued_tune,self.display_offset,s['reference']['hz'] if s['reference'] else None,s['reference']['error_cents'] if s['reference'] else None,self.expanded,self.keyboard_text,self.error,s['error'],(self._tuner_signature(),self._tuner_static()) if screen=='tuner' else None)
   if self.image is not None and not self._redraw_all and sig==self._last_signature:return self.image,[]
@@ -428,10 +497,15 @@ class NativeApp:
    elif screen=='sweep':self._sweep(d,s)
    elif screen=='results':self._results(d,s)
    elif screen=='profiles':self._profiles(d,s)
+   elif screen=='outputs':self._outputs_page(d)
    elif screen=='tuner':self._tuner_base(d);self.base=self.image.copy();self._tuner_static_sig=self._tuner_static();self._tuner_dynamic(d)
    else:self._keyboard(d)
    issue=self.error or (s['error'] if screen=='setup' else '')
-   if issue and screen!='tuner':self._text(d,54,665,issue[:90],15,'#f0746e')
+   # Messages go in the footer, clear of every page's buttons. Tuner and an active reference show theirs in the page.
+   if issue and screen!='tuner' and not (screen=='tune' and self.base is not None):
+    d.rectangle((0,730,900,H),fill='#232b2e');size=17
+    while size>12 and d.textlength(issue,font=self.font(size,True))>865:size-=1
+    self._text(d,28,754,issue,size,'#f0746e',True)
    dirty=[(0,0,W,H)]
   self._last_signature=sig;self._redraw_all=False;self.dirty=dirty;return self.image,dirty
  def frame(self):

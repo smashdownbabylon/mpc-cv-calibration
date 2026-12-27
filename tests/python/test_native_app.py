@@ -39,17 +39,17 @@ class NativeTests(unittest.TestCase):
   a.last_reference_poll=0;a.tick(dragging=True);self.assertFalse(a.busy)
   a.tick(dragging=False);wait_for(lambda:not a.busy);self.assertGreater(a.last_reference_poll,0);self.assertIsNotNone(a.controller.reference)
  def test_native_display_frame_matches_existing_rotation(self):
-  from native_ui_process import rotate_for_display
+  from display import rotate_for_display
   a=self.app;a.render();reference=rotate_for_display(a.frame());direct=a.display_frame()
   self.assertEqual((reference.width,reference.height,reference.pitch,reference.data),(direct.width,direct.height,direct.pitch,direct.data))
  def test_rotated_dirty_patch_matches_complete_display_frame(self):
-  from native_ui_process import patch_pixels
+  from display import patch_pixels
   a=self.app;image,_=a.render();full=a.display_frame()
   for box in ((0,0,1280,800),(45,558,815,635),(10,20,37,47)):
    x,y,w,h,data=patch_pixels(image,box)
    for row in range(h):self.assertEqual(data[row*w*4:(row+1)*w*4],full.data[(y+row)*full.pitch+x*4:(y+row)*full.pitch+(x+w)*4])
  def test_saved_touch_mapping_uses_verified_coordinates(self):
-  from native_ui_process import use_saved_touch_mapping
+  from display import use_saved_touch_mapping
   from touch_bridge import TouchBridge
   from pathlib import Path
   a=self.app;a.render();b=TouchBridge(a);b.feed('READY 0 2047 0 2047')

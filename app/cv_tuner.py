@@ -16,8 +16,8 @@ def note_of(hz):
     return n, (exact - n) * 100, name
 
 class Tuner:
-    def __init__(self, session_dir, channel=0, measure=None, ring_ctl=None, interval=.12):
-        d = Path(session_dir); self.d = d; self.channel = channel; self.interval = interval
+    def __init__(self, session_dir, channel=0, measure=None, ring_ctl=None, interval=.12, ring=None):
+        d = Path(session_dir); self.d = d; self.ring = Path(ring) if ring else d / 'audio.ring'; self.channel = channel; self.interval = interval
         self._measure = measure; self._ring_ctl = ring_ctl
         self.lock = threading.Lock(); self.reading = None; self.error = ''; self.armed_by_me = False
         self._stop = threading.Event(); self._thread = None
@@ -25,13 +25,13 @@ class Tuner:
     # -- ring + measurement (replaceable in tests) --
     def ring_ctl(self, cmd):
         if self._ring_ctl: return self._ring_ctl(cmd)
-        r = subprocess.run([str(self.d / 'audio_control'), str(self.d / 'audio.ring'), cmd], capture_output=True, text=True, timeout=3)
+        r = subprocess.run([str(self.d / 'audio_control'), str(self.ring), cmd], capture_output=True, text=True, timeout=3)
         if r.returncode: raise RuntimeError(r.stderr.strip() or 'audio_control failed')
         return r.stdout
     def measure(self):
         if self._measure: return self._measure(self.channel)
         from real_audio import AudioInput
-        return AudioInput(self.d / 'audio.ring', self.d / 'audio_control', self.d / 'pitch_native', self.channel).measure(.15)
+        return AudioInput(self.ring, self.d / 'audio_control', self.d / 'pitch_native', self.channel).measure(.15)
 
     def running(self): return self._thread is not None and self._thread.is_alive()
     def start(self):

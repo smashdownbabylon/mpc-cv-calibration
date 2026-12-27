@@ -1,4 +1,4 @@
-# CV message format (MPC XL, firmware 3.10.1.12)
+# CV message format (MPC XL, 3.10.1.12 and 3.11.0.12)
 
 This is how the MPC software sends CV values to the XL's CV hardware, as seen from inside the MPC process.
 It was worked out by observation on the device, and the correction hook depends on it.

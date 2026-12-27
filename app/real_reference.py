@@ -79,7 +79,7 @@ class HardwareReference:
   except Exception:self.close();raise
  SIGNAL_RMS=.003;SIGNAL_WAIT=2.5
  def _mark_calibrating(self,on):
-  # Playback correction pauses while this marker exists and names a live process (cv_playback_service).
+  # Marks a running measurement for other programs. The measurement notes never pass the correction hook (cv1_write).
   path=os.path.join(os.path.dirname(self.ring),'calibrating')
   try:
    if on:
